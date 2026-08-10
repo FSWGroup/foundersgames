@@ -137,7 +137,7 @@ export default async function RosterPage() {
           </ul>
           {board.every((c) => c.slots.every((s) => s.remaining === 0)) && (
             <p className="mt-4 rounded border border-club-600/30 bg-club-600/10 px-4 py-3 font-bold text-club-800">
-              Every spot is covered. Extraordinary work, Lake Ridge.
+              Every spot is covered. Extraordinary work, LakeRidge.
             </p>
           )}
         </section>

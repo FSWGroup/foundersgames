@@ -48,13 +48,14 @@ export function seedData(): Data {
 
   const event: EventInfo = {
     id: 1,
-    title: 'Lake Ridge Founders Games',
+    title: 'LakeRidge Founders Games',
     subtitle: '2026',
     event_date: 'Saturday, August 22, 2026',
     event_date_iso: '2026-08-22',
     event_time: '4:00 PM EST',
-    location: '11 Founders Way — the Welsford household',
-    after_party: 'Julie & Tristan Adams’ house · 110 Bill of Rights',
+    // Same shape for both households: family name, then street address.
+    location: 'The Welsford household · 11 Founders Way',
+    after_party: 'The Adams household · 110 Bill of Rights',
     est_year: '2014',
     tagline: 'Neighbors by deed · Rivals in drinking games · Legends born by chugging',
     description:

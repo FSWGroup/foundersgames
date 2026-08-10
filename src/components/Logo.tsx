@@ -121,7 +121,7 @@ export function Crest({
   est?: string;
 }) {
   return (
-    <svg viewBox="0 0 240 240" className={className} style={style} role="img" aria-label="Lake Ridge Founders Games crest">
+    <svg viewBox="0 0 240 240" className={className} style={style} role="img" aria-label="LakeRidge Founders Games crest">
       <defs>
         <linearGradient id="fg-brass" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor="#e5cf8b" />
@@ -230,7 +230,7 @@ export function Wordmark({ dark = false }: { dark?: boolean }) {
           className={`block eyebrow ${dark ? 'text-brass-300' : 'text-brass-600'}`}
           style={{ fontSize: '0.5625rem' }}
         >
-          Lake Ridge
+          LakeRidge
         </span>
         <span
           className={`block font-display text-[1.35rem] font-bold ${
