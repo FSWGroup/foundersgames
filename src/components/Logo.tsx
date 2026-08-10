@@ -2,50 +2,116 @@ import type { CSSProperties } from 'react';
 
 type CupProps = { cx: number; top: number; s: number; id: string };
 
-/** One tapered cup, drawn side-on with a rim ellipse and a shaded right cheek. */
+/**
+ * One party cup, drawn from the real thing rather than as a plain trapezoid.
+ * The details that make it read as a Solo cup: a rolled lip that overhangs the
+ * body, the two stacking ridges near the top, a wall that steps inward instead
+ * of tapering in one straight line, and a base that flares back out into a foot.
+ */
 function Cup({ cx, top, s, id }: CupProps) {
-  const halfTop = 11 * s;
-  const halfBottom = 7.4 * s;
-  const h = 26 * s;
-  const bottom = top + h;
+  const h = 27.5 * s;
+  const lip = 11.8 * s; // the rolled lip overhangs the wall
+  const w0 = 11.0 * s; // wall, just under the lip
+  const w1 = 10.1 * s; // below the upper stacking ridge
+  const w2 = 9.4 * s; // below the lower ridge
+  const w3 = 7.7 * s; // narrowest point, just above the foot
+  const foot = 8.2 * s; // the base flares back out
+
+  const yR1 = top + 0.2 * h;
+  const yR2 = top + 0.38 * h;
+  const yFoot = top + 0.93 * h;
+  const yBase = top + 0.985 * h;
+
+  /** Wall profile from lip to foot, as [halfWidth, y] pairs. */
+  const profile: Array<[number, number]> = [
+    [w0, top + 0.04 * h],
+    [w1, yR1],
+    [w2, yR2],
+    [w3, yFoot],
+    [foot, yBase],
+  ];
+  const down = (dir: 1 | -1) => profile.map(([w, y]) => `L ${cx + dir * w} ${y}`).join(' ');
+  const up = (dir: 1 | -1) =>
+    [...profile].reverse().map(([w, y]) => `L ${cx + dir * w} ${y}`).join(' ');
+
   return (
     <g>
-      {/* body */}
+      {/* body: left wall down, round across the foot, right wall back up */}
       <path
-        d={`M ${cx - halfTop} ${top}
-            L ${cx + halfTop} ${top}
-            L ${cx + halfBottom} ${bottom}
-            Q ${cx} ${bottom + 2.2 * s} ${cx - halfBottom} ${bottom}
+        d={`M ${cx - w0} ${top}
+            ${down(-1)}
+            Q ${cx} ${top + h + 0.85 * s} ${cx + foot} ${yBase}
+            ${up(1)}
+            L ${cx + w0} ${top}
             Z`}
         fill={`url(#${id}-cup)`}
       />
-      {/* shaded right cheek */}
+
+      {/* the shaded right cheek, and the gloss band down the left */}
       <path
-        d={`M ${cx + halfTop * 0.42} ${top}
-            L ${cx + halfTop} ${top}
-            L ${cx + halfBottom} ${bottom}
-            L ${cx + halfBottom * 0.4} ${bottom}
-            Z`}
+        d={`M ${cx + w0 * 0.45} ${top} L ${cx + w0} ${top} ${down(1)}
+            L ${cx + foot * 0.42} ${yBase} Z`}
         fill="#000"
-        opacity="0.14"
+        opacity="0.13"
       />
-      {/* ridge line, the way a stacked party cup actually looks */}
       <path
-        d={`M ${cx - halfTop * 0.93} ${top + 6.5 * s} L ${cx + halfTop * 0.93} ${top + 6.5 * s}`}
-        stroke="#000"
-        strokeOpacity="0.13"
-        strokeWidth={1 * s}
-      />
-      {/* rim */}
-      <ellipse cx={cx} cy={top} rx={halfTop} ry={3.5 * s} fill="#8f1119" />
-      <ellipse cx={cx} cy={top} rx={halfTop * 0.86} ry={2.7 * s} fill="#5c0a10" />
-      <ellipse
-        cx={cx - halfTop * 0.18}
-        cy={top - 0.5 * s}
-        rx={halfTop * 0.5}
-        ry={1.1 * s}
+        d={`M ${cx - w0 * 0.72} ${top + 0.05 * h}
+            L ${cx - w0 * 0.4} ${top + 0.05 * h}
+            L ${cx - w3 * 0.36} ${yFoot}
+            L ${cx - w3 * 0.66} ${yFoot} Z`}
         fill="#fff"
-        opacity="0.28"
+        opacity="0.16"
+      />
+
+      {/* the two stacking ridges — a dark line with a lit edge under it */}
+      {[yR1, yR2].map((y, i) => (
+        <g key={i}>
+          <path
+            d={`M ${cx - (i ? w1 : w0) * 0.99} ${y} L ${cx + (i ? w1 : w0) * 0.99} ${y}`}
+            stroke="#000"
+            strokeOpacity="0.16"
+            strokeWidth={0.9 * s}
+          />
+          <path
+            d={`M ${cx - (i ? w1 : w0) * 0.95} ${y + 0.8 * s} L ${cx + (i ? w1 : w0) * 0.95} ${y + 0.8 * s}`}
+            stroke="#fff"
+            strokeOpacity="0.13"
+            strokeWidth={0.6 * s}
+          />
+        </g>
+      ))}
+
+      {/* foot: a darker band where the base kicks back out */}
+      <path
+        d={`M ${cx - w3} ${yFoot} L ${cx - foot} ${yBase}
+            Q ${cx} ${top + h + 0.85 * s} ${cx + foot} ${yBase}
+            L ${cx + w3} ${yFoot} Z`}
+        fill="#000"
+        opacity="0.1"
+      />
+
+      {/* Rolled lip: the underside sits lower than the top face, which is what
+          gives the rim its thickness. Then the opening, with the far inner wall
+          catching light the way it does when you look slightly down into a cup. */}
+      <ellipse cx={cx} cy={top + 0.9 * s} rx={lip} ry={3.5 * s} fill="#8f1119" />
+      <ellipse cx={cx} cy={top} rx={lip} ry={3.5 * s} fill="#cf2531" />
+      <ellipse cx={cx} cy={top} rx={w0 * 0.9} ry={2.7 * s} fill="#4a0a10" />
+      <path
+        d={`M ${cx - w0 * 0.9} ${top}
+            A ${w0 * 0.9} ${2.7 * s} 0 0 1 ${cx + w0 * 0.9} ${top}`}
+        fill="none"
+        stroke="#7d1018"
+        strokeWidth={0.9 * s}
+      />
+      {/* specular streak riding along the top face of the lip */}
+      <path
+        d={`M ${cx - lip * 0.72} ${top + 0.7 * s}
+            Q ${cx - lip * 0.3} ${top - 2.5 * s} ${cx + lip * 0.28} ${top - 1.9 * s}`}
+        stroke="#fff"
+        strokeOpacity="0.5"
+        strokeWidth={0.9 * s}
+        strokeLinecap="round"
+        fill="none"
       />
     </g>
   );
@@ -67,9 +133,10 @@ export function CupRack({
     <svg viewBox={viewBox} className={className} role="img" aria-label="Six cups and a ball">
       <defs>
         <linearGradient id="fg-cup" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#d8323c" />
-          <stop offset="45%" stopColor="#c8202e" />
-          <stop offset="100%" stopColor="#a1131c" />
+          <stop offset="0%" stopColor="#b0161f" />
+          <stop offset="18%" stopColor="#d93843" />
+          <stop offset="52%" stopColor="#c8202e" />
+          <stop offset="100%" stopColor="#94101a" />
         </linearGradient>
         <radialGradient id="fg-ball" cx="35%" cy="30%" r="75%">
           <stop offset="0%" stopColor="#ffffff" />
@@ -129,9 +196,10 @@ export function Crest({
           <stop offset="100%" stopColor="#8f7018" />
         </linearGradient>
         <linearGradient id="fg-crest-cup" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#d8323c" />
-          <stop offset="45%" stopColor="#c8202e" />
-          <stop offset="100%" stopColor="#a1131c" />
+          <stop offset="0%" stopColor="#b0161f" />
+          <stop offset="18%" stopColor="#d93843" />
+          <stop offset="52%" stopColor="#c8202e" />
+          <stop offset="100%" stopColor="#94101a" />
         </linearGradient>
         <radialGradient id="fg-crest-ball" cx="35%" cy="30%" r="75%">
           <stop offset="0%" stopColor="#ffffff" />
