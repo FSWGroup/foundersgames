@@ -1,4 +1,4 @@
-# LakeRidge Founders Games 2026 — Sign-Up App
+# Lakeridge Founders Games 2026 — Sign-Up App
 
 A SignUpGenius-style sign-up sheet for the neighborhood, built for one event.
 Anyone with the link can see what everybody is bringing and claim an open spot.

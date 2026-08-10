@@ -48,7 +48,7 @@ export function seedData(): Data {
 
   const event: EventInfo = {
     id: 1,
-    title: 'LakeRidge Founders Games',
+    title: 'Lakeridge Founders Games',
     subtitle: '2026',
     event_date: 'Saturday, August 22, 2026',
     event_date_iso: '2026-08-22',

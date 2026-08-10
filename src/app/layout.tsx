@@ -17,9 +17,9 @@ const lato = Lato({
 });
 
 export const metadata: Metadata = {
-  title: 'LakeRidge Founders Games 2026',
+  title: 'Lakeridge Founders Games 2026',
   description:
-    'Sign up to bring drinks, appetizers, entrées, snacks, and game-day supplies to the LakeRidge Founders Games 2026.',
+    'Sign up to bring drinks, appetizers, entrées, snacks, and game-day supplies to the Lakeridge Founders Games 2026.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
