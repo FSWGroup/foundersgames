@@ -3,7 +3,11 @@
   publish = ".next"
 
 [build.environment]
-  NODE_VERSION = "20"
+  # Node 22 is the current LTS. Node 20 leaves maintenance before this app's
+  # next event season, and Netlify eventually drops retired runtimes.
+  NODE_VERSION = "22"
+  # Fail the build on a real problem rather than on an advisory-only warning.
+  NPM_FLAGS = "--no-audit --no-fund"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
