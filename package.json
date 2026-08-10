@@ -1,0 +1,32 @@
+{
+  "name": "founders-games",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "clear-signups": "node scripts/clear-signups.mjs",
+    "login": "npx --yes netlify login",
+    "connect": "npx --yes netlify sites:create",
+    "push-settings": "node scripts/push-env.mjs",
+    "deploy": "npx --yes netlify deploy --prod",
+    "preview": "npx --yes netlify deploy",
+    "open": "npx --yes netlify open:site"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.7.12",
+    "@netlify/plugin-nextjs": "^5.15.13",
+    "next": "15.5.4",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.13",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "tailwindcss": "^4.1.13",
+    "typescript": "^5.8.3"
+  }
+}
