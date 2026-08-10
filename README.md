@@ -43,17 +43,18 @@ To stop it, press `Ctrl + C` in that terminal window.
 
 ## The organizer password
 
-It's currently **`founders2026`**.
+There is no default. If `ADMIN_PASSWORD` isn't set, the sign-in page switches
+itself off and nobody can get into the console — including you. This source code
+is public, so any password written into it would be a published key.
 
-**Change it before you send the link out.** Running locally, open `.env.local` in
-this folder with Notepad, edit this line, save, and restart the app:
+Running locally, set it in `.env.local`:
 
 ```
-ADMIN_PASSWORD=founders2026
+ADMIN_PASSWORD=whatever-you-choose
 ```
 
-On Netlify, `.env.local` is ignored — set `ADMIN_PASSWORD` in the site's
-environment variables instead (see **Deploying to Netlify**).
+On Netlify, `.env.local` is never uploaded — set `ADMIN_PASSWORD` in the site's
+environment variables instead (see **Deploying to Netlify**), then redeploy.
 
 ---
 

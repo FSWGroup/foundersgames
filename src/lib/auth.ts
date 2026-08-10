@@ -2,10 +2,18 @@ import crypto from 'node:crypto';
 import { cookies } from 'next/headers';
 
 export const ADMIN_COOKIE = 'fg_admin';
-const DEFAULT_PASSWORD = 'founders2026';
 
+/**
+ * No fallback password on purpose. The source is public, so any default baked in
+ * here would be a published key to the admin console. If ADMIN_PASSWORD is unset
+ * the door is simply locked for everyone.
+ */
 export function adminPassword(): string {
-  return process.env.ADMIN_PASSWORD || DEFAULT_PASSWORD;
+  return process.env.ADMIN_PASSWORD ?? '';
+}
+
+export function adminConfigured(): boolean {
+  return adminPassword().length > 0;
 }
 
 function secret(): string {
@@ -32,6 +40,7 @@ export function verifySession(value: string | undefined): boolean {
 
 export function checkPassword(input: string): boolean {
   const expected = adminPassword();
+  if (!expected) return false; // nothing configured — refuse everyone
   const a = Buffer.from(input ?? '', 'utf8');
   const b = Buffer.from(expected, 'utf8');
   if (a.length !== b.length) return false;

@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { isAdmin } from '@/lib/auth';
+import { adminConfigured, isAdmin } from '@/lib/auth';
 import { Crest } from '@/components/Logo';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +12,7 @@ export default async function LoginPage({
 }) {
   if (await isAdmin()) redirect('/admin');
   const { error } = await searchParams;
+  const configured = adminConfigured();
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-club-900 px-5 py-12">
@@ -42,13 +43,22 @@ export default async function LoginPage({
             autoFocus
             required
             autoComplete="current-password"
+            disabled={!configured}
           />
-          {error && (
+          {!configured && (
+            <p className="mt-3 rounded-md border border-brass-400/50 bg-brass-400/10 px-3 py-2 text-sm text-ink-700">
+              <strong className="font-bold text-club-900">Sign-in is switched off.</strong> No admin
+              password has been set for this site, so nobody can get in — including you. Set
+              <code className="mx-1 font-bold">ADMIN_PASSWORD</code>
+              in the site&rsquo;s environment variables and redeploy.
+            </p>
+          )}
+          {error && configured && (
             <p className="mt-3 rounded-md border border-cup-500/30 bg-cup-500/10 px-3 py-2 text-sm font-semibold text-cup-600">
               That password didn&rsquo;t match. Try again.
             </p>
           )}
-          <button type="submit" className="btn btn-primary mt-5 w-full">
+          <button type="submit" className="btn btn-primary mt-5 w-full" disabled={!configured}>
             Enter the clubhouse
           </button>
         </form>
