@@ -1,18 +1,17 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { eq } from 'drizzle-orm';
+import { appState } from '../../db/schema';
 import type { Category, EventInfo, Reminder, Signup, Slot } from './types';
 
 /**
  * The whole event lives in one JSON document.
  *
- * Netlify runs on an ephemeral filesystem, so a local SQLite file would be wiped
- * on every deploy. In production this document lives in Netlify Blobs — which is
- * built into the platform, so there is no second database account to set up.
- * Locally it is a plain file under data/.
+ * Netlify runs on an ephemeral filesystem, so production state lives in Netlify
+ * Database. Locally it is a plain file under data/.
  *
- * Writes go through mutate(), which does a compare-and-swap against the stored
- * etag and retries on conflict. Two neighbors hitting "Sign up" at the same
- * instant can't clobber each other.
+ * Writes go through mutate(), which locks the state row in a transaction. Two
+ * neighbors hitting "Sign up" at the same instant can't clobber each other.
  */
 export type Data = {
   version: number;
@@ -27,6 +26,7 @@ export type Data = {
 
 const BLOB_STORE = 'founders-games';
 const BLOB_KEY = 'event-data';
+const STATE_KEY = 'event-data';
 const LOCAL_PATH = path.join(process.cwd(), 'data', 'founders-games.json');
 
 /** 'YYYY-MM-DD HH:MM:SS' in UTC — the format the app has always displayed. */
@@ -145,50 +145,38 @@ export function seedData(): Data {
 
 /* -------------------------------- drivers -------------------------------- */
 
-type Loaded = { data: Data; etag?: string };
-type BlobStore = Awaited<ReturnType<typeof openBlobStore>>;
+type Loaded = { data: Data };
 
-async function openBlobStore() {
+function usesDatabase(): boolean {
+  return Boolean(process.env.NETLIFY);
+}
+
+async function database() {
+  return (await import('../../db/index')).db;
+}
+
+async function loadLegacyBlob(): Promise<Data | null> {
   const { getStore } = await import('@netlify/blobs');
-  // Strong consistency: a neighbor must see their own sign-up on the next page load.
-  return getStore({ name: BLOB_STORE, consistency: 'strong' });
-}
-
-let driverCache: { blobs: BlobStore | null } | null = null;
-
-/**
- * Actually probes Netlify Blobs rather than sniffing environment variables.
- * Guessing wrong in production would mean writing to a container disk that gets
- * thrown away on the next deploy, losing every sign-up silently — so if we look
- * like we're on Netlify and Blobs isn't reachable, fail loudly instead.
- */
-async function blobStore(): Promise<BlobStore | null> {
-  if (driverCache) return driverCache.blobs;
-  try {
-    const store = await openBlobStore();
-    await store.getMetadata(BLOB_KEY); // throws if the environment isn't wired up
-    driverCache = { blobs: store };
-  } catch (err) {
-    if (process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT) {
-      throw new Error(
-        `Netlify Blobs is not available, so sign-ups could not be stored safely: ${
-          err instanceof Error ? err.message : String(err)
-        }`
-      );
-    }
-    driverCache = { blobs: null };
-  }
-  return driverCache.blobs;
-}
-
-async function loadBlob(store: BlobStore): Promise<Loaded> {
+  const store = getStore({ name: BLOB_STORE, consistency: 'strong' });
   const found = await store.getWithMetadata(BLOB_KEY, { type: 'json' });
-  if (found) return { data: found.data as Data, etag: found.etag };
+  return found ? (found.data as Data) : null;
+}
 
-  const fresh = seedData();
-  await store.setJSON(BLOB_KEY, fresh, { onlyIfNew: true });
-  const reread = await store.getWithMetadata(BLOB_KEY, { type: 'json' });
-  return reread ? { data: reread.data as Data, etag: reread.etag } : { data: fresh };
+async function initializeDatabase(): Promise<void> {
+  const db = await database();
+  const existing = await db.select({ key: appState.key }).from(appState).where(eq(appState.key, STATE_KEY));
+  if (existing.length > 0) return;
+
+  const initial = (await loadLegacyBlob()) ?? seedData();
+  await db.insert(appState).values({ key: STATE_KEY, data: initial }).onConflictDoNothing();
+}
+
+async function loadDatabase(): Promise<Loaded> {
+  await initializeDatabase();
+  const db = await database();
+  const [row] = await db.select({ data: appState.data }).from(appState).where(eq(appState.key, STATE_KEY));
+  if (!row) throw new Error('Event data could not be initialized.');
+  return { data: row.data as Data };
 }
 
 async function loadLocal(): Promise<Loaded> {
@@ -210,8 +198,7 @@ async function saveLocal(data: Data): Promise<void> {
 /* --------------------------------- api --------------------------------- */
 
 export async function readData(): Promise<Data> {
-  const store = await blobStore();
-  const { data } = store ? await loadBlob(store) : await loadLocal();
+  const { data } = usesDatabase() ? await loadDatabase() : await loadLocal();
   return data;
 }
 
@@ -219,14 +206,11 @@ export async function readData(): Promise<Data> {
 let localQueue: Promise<unknown> = Promise.resolve();
 
 /**
- * Reads the document, applies `fn`, and writes it back. On Netlify the write is
- * conditional on the etag we read, so a concurrent write makes us re-read and
- * re-apply rather than overwrite.
+ * Reads the document, applies `fn`, and writes it back. On Netlify the row is
+ * locked until the transaction commits, so concurrent writes are serialized.
  */
 export async function mutate<T>(fn: (data: Data) => T): Promise<T> {
-  const store = await blobStore();
-
-  if (!store) {
+  if (!usesDatabase()) {
     const run = async (): Promise<T> => {
       const { data } = await loadLocal();
       const result = fn(data);
@@ -239,36 +223,32 @@ export async function mutate<T>(fn: (data: Data) => T): Promise<T> {
     return chained;
   }
 
-  let lastError: unknown;
+  await initializeDatabase();
+  const db = await database();
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ data: appState.data })
+      .from(appState)
+      .where(eq(appState.key, STATE_KEY))
+      .for('update');
+    if (!row) throw new Error('Event data could not be loaded.');
 
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const { data, etag } = await loadBlob(store);
+    const data = row.data as Data;
     const result = fn(data);
     data.event.updated_at = nowStamp();
-    try {
-      const write = etag
-        ? await store.setJSON(BLOB_KEY, data, { onlyIfMatch: etag })
-        : await store.setJSON(BLOB_KEY, data);
-      // `modified: false` means someone else wrote first — reload and reapply.
-      if (write.modified !== false) return result;
-    } catch (err) {
-      lastError = err;
-    }
-    await new Promise((r) => setTimeout(r, 40 * (attempt + 1)));
-  }
-
-  throw new Error(
-    `Could not save — too many people writing at once. ${
-      lastError instanceof Error ? lastError.message : ''
-    }`.trim()
-  );
+    await tx.update(appState).set({ data }).where(eq(appState.key, STATE_KEY));
+    return result;
+  });
 }
 
 /** Replaces the whole document. Used by the reset script and by imports. */
 export async function overwrite(data: Data): Promise<void> {
-  const store = await blobStore();
-  if (store) {
-    await store.setJSON(BLOB_KEY, data);
+  if (usesDatabase()) {
+    const db = await database();
+    await db
+      .insert(appState)
+      .values({ key: STATE_KEY, data })
+      .onConflictDoUpdate({ target: appState.key, set: { data } });
     return;
   }
   await saveLocal(data);
