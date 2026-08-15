@@ -143,11 +143,15 @@ document.
 
 - **Running locally:** the file `data/founders-games.json`. Back it up by copying
   it. Delete it and the app rebuilds a fresh sheet next time it starts.
-- **Running on Netlify:** Netlify Blobs, which is built into the platform. No
-  separate database account to create.
+- **Running on Netlify:** Netlify Database, a managed Postgres database that is
+  provisioned automatically with the site. No separate database account is
+  needed.
 
 The code picks the right one automatically. Writes are safe either way: if two
 neighbors press "Sign up" at the same instant, neither one gets lost.
+
+The first database-backed deployment imports the existing Netlify Blobs document
+automatically, preserving event settings and sign-ups from earlier deployments.
 
 To wipe local test sign-ups but keep your categories and items:
 
@@ -228,12 +232,12 @@ nothing and you keep using the console's manual mode.
 
 ### A note on the free tier
 
-Netlify's free plan comfortably covers a neighborhood potluck. Blobs storage is
-measured in gigabytes; this app uses a few kilobytes.
+Netlify's free plan comfortably covers a neighborhood potluck. The app stores a
+single small state record in Netlify Database.
 
 ---
 
 ## Built with
 
-Next.js 15, React 19, TypeScript, Tailwind CSS 4, and Netlify Blobs (with a plain
-JSON file when running locally).
+Next.js 15, React 19, TypeScript, Tailwind CSS 4, and Netlify Database with
+Drizzle ORM (with a plain JSON file when running locally).
